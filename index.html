@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>NDA Elite Mock AI</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<style>
+body {
+  margin:0;
+  font-family: 'Segoe UI';
+  background: linear-gradient(135deg,#0f2027,#203a43,#2c5364);
+  color:white;
+}
+
+/* Glass UI */
+.glass {
+  background: rgba(255,255,255,0.05);
+  backdrop-filter: blur(10px);
+  border-radius:15px;
+  padding:20px;
+  margin:15px;
+}
+
+/* Landing */
+#landing {
+  height:100vh;
+  display:flex;
+  flex-direction:column;
+  justify-content:center;
+  align-items:center;
+  text-align:center;
+  background:url('https://images.unsplash.com/photo-1520975916090-3105956dac38') center/cover;
+}
+
+h1 {
+  font-size:42px;
+  background:linear-gradient(90deg,#00f260,#0575e6);
+  -webkit-background-clip:text;
+  color:transparent;
+}
+
+.btn {
+  padding:12px 25px;
+  border:none;
+  border-radius:10px;
+  background:#00c6ff;
+  color:black;
+  cursor:pointer;
+  margin:10px;
+  font-weight:bold;
+}
+
+.btn:hover {
+  transform:scale(1.05);
+}
+
+/* Grid */
+.grid {
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(200px,1fr));
+}
+
+/* Timer */
+#timer {
+  position:fixed;
+  top:10px;
+  right:10px;
+  background:red;
+  padding:10px;
+  border-radius:10px;
+}
+
+/* Hide */
+.hidden { display:none; }
+</style>
+</head>
+
+<body>
+
+<div id="landing">
+  <h1>NDA ELITE MOCK AI</h1>
+  <button class="btn" onclick="showDashboard()">Start</button>
+</div>
+
+<div id="dashboard" class="hidden">
+  <h2 style="text-align:center;">Select Topic</h2>
+  <div id="topics" class="grid"></div>
+</div>
+
+<div id="instructions" class="hidden glass">
+  <h2>Instructions</h2>
+  <p>• Total Questions: 50</p>
+  <p>• Time: 2 Hours</p>
+  <p>• +4 for correct, -1 for wrong</p>
+  <button class="btn" onclick="startTest()">Start Test</button>
+</div>
+
+<div id="testUI" class="hidden">
+  <div id="timer">120:00</div>
+  <div class="glass" id="qBox"></div>
+  <button class="btn" onclick="nextQ()">Next</button>
+</div>
+
+<div id="result" class="hidden glass">
+  <h2>Result</h2>
+  <p id="score"></p>
+  <p id="level"></p>
+  <h3>Wrong Answers</h3>
+  <div id="wrong"></div>
+</div>
+
+<div id="leaderboard" class="glass">
+  <h2>Leaderboard</h2>
+  <div id="board"></div>
+</div>
+
+<script>
+
+/* TOPICS */
+const topicsList = [
+"Sets","Trigonometry","Matrices","Probability","Vectors"
+];
+
+/* STATE */
+let questions = [];
+let index=0, score=0, wrongList=[];
+let currentTopic="";
+let time=7200;
+
+/* UI LOAD */
+function showDashboard(){
+  landing.classList.add("hidden");
+  dashboard.classList.remove("hidden");
+
+  topicsList.forEach(t=>{
+    let div=document.createElement("div");
+    div.className="glass";
+    div.innerText=t;
+    div.onclick=()=>{
+      currentTopic=t;
+      dashboard.classList.add("hidden");
+      instructions.classList.remove("hidden");
+    };
+    topics.appendChild(div);
+  });
+
+  loadLeaderboard();
+}
+
+/* AUTO QUESTION GENERATOR */
+function generateQuestions(){
+  let qArr=[];
+  for(let i=1;i<=50;i++){
+    let a=Math.floor(Math.random()*20)+1;
+    let b=Math.floor(Math.random()*20)+1;
+
+    qArr.push({
+      q:`${a} + ${b} = ?`,
+      options:[
+        a+b,
+        a+b+1,
+        a+b-1,
+        a+b+2
+      ],
+      answer:0
+    });
+  }
+  return qArr;
+}
+
+/* START TEST */
+function startTest(){
+  instructions.classList.add("hidden");
+  testUI.classList.remove("hidden");
+
+  questions = generateQuestions();
+  loadQ();
+  startTimer();
+}
+
+/* LOAD QUESTION */
+function loadQ(){
+  let q=questions[index];
+
+  qBox.innerHTML=`
+  <h3>Q${index+1}: ${q.q}</h3>
+  ${q.options.map((opt,i)=>`
+    <div>
+      <input type="radio" name="opt" value="${i}"> ${opt}
+    </div>
+  `).join("")}
+  `;
+}
+
+/* NEXT */
+function nextQ(){
+  let sel=document.querySelector('input[name="opt"]:checked');
+
+  if(sel){
+    if(parseInt(sel.value)===questions[index].answer){
+      score+=4;
+    } else {
+      score-=1;
+      wrongList.push(questions[index].q);
+    }
+  }
+
+  index++;
+
+  if(index<questions.length){
+    loadQ();
+  } else {
+    finish();
+  }
+}
+
+/* TIMER */
+function startTimer(){
+  let t=setInterval(()=>{
+    time--;
+    let m=Math.floor(time/60);
+    let s=time%60;
+    timer.innerText=`${m}:${s}`;
+
+    if(time<=0){
+      clearInterval(t);
+      finish();
+    }
+  },1000);
+}
+
+/* FINISH */
+function finish(){
+  testUI.classList.add("hidden");
+  result.classList.remove("hidden");
+
+  scoreEl.innerText="Score: "+score;
+
+  let lvl="Beginner";
+  if(score>100) lvl="Intermediate";
+  if(score>150) lvl="NDA Ready";
+
+  level.innerText="Level: "+lvl;
+
+  wrong.innerHTML=wrongList.join("<br>");
+
+  saveScore(score);
+  loadLeaderboard();
+}
+
+/* LEADERBOARD */
+function saveScore(sc){
+  let data=JSON.parse(localStorage.getItem("scores")||"[]");
+  data.push(sc);
+  data.sort((a,b)=>b-a);
+  localStorage.setItem("scores",JSON.stringify(data.slice(0,5)));
+}
+
+function loadLeaderboard(){
+  let data=JSON.parse(localStorage.getItem("scores")||"[]");
+  board.innerHTML=data.map((s,i)=>`#${i+1} - ${s}`).join("<br>");
+}
+
+</script>
+
+</body>
+</html>
